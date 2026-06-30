@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PixelCraft – Image Editor</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+<!-- LOADING SPINNER -->
+<div id="loadingOverlay" class="loading-overlay hidden">
+  <div class="spinner-wrap">
+    <div class="spinner"></div>
+    <span id="loadingMsg">Opening image…</span>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<ul id="contextMenu" class="context-menu hidden">
+  <li data-action="duplicate">Duplicate layer</li>
+  <li data-action="delete">Delete layer</li>
+  <div class="ctx-sep"></div>
+  <li data-action="bring-front">Bring to front</li>
+  <li data-action="send-back">Send to back</li>
+  <div class="ctx-sep"></div>
+  <li data-action="copy">Copy image</li>
+  <li data-action="paste">Paste</li>
+</ul>
+
+<!-- CROP OVERLAY -->
+<div id="cropOverlay" class="crop-overlay hidden">
+  <div class="crop-box" id="cropBox">
+    <div class="crop-handle nw"></div>
+    <div class="crop-handle ne"></div>
+    <div class="crop-handle sw"></div>
+    <div class="crop-handle se"></div>
+    <div class="crop-grid"></div>
+  </div>
+  <div class="crop-toolbar">
+    <select id="cropAspect" class="modal-select sm">
+      <option value="free">Free</option>
+      <option value="1:1">1:1</option>
+      <option value="4:5">4:5</option>
+      <option value="16:9">16:9</option>
+      <option value="9:16">9:16</option>
+    </select>
+    <button class="btn btn-ghost" id="cropCancel">Cancel</button>
+    <button class="btn btn-primary" id="cropApply">Apply Crop</button>
+  </div>
+</div>
+
+<!-- BEFORE/AFTER OVERLAY -->
+<div id="baOverlay" class="ba-overlay hidden">
+  <canvas id="baCanvas"></canvas>
+  <div class="ba-slider" id="baSlider">
+    <div class="ba-handle"></div>
+  </div>
+  <div class="ba-labels"><span>Before</span><span>After</span></div>
+  <button class="btn btn-ghost ba-close" id="baClose">✕ Close</button>
+</div>
+
+<!-- RESIZE MODAL -->
+<div id="resizeModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 class="modal-title">Resize Image</h3>
+    <div class="modal-body">
+      <div class="resize-row">
+        <label>Width (px)</label>
+        <input type="number" id="resizeW" class="modal-input" min="1"/>
+      </div>
+      <div class="resize-row">
+        <label>Height (px)</label>
+        <input type="number" id="resizeH" class="modal-input" min="1"/>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="resizeLock" checked/>
+        <span>Lock aspect ratio</span>
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="resizeCancel">Cancel</button>
+      <button class="btn btn-primary" id="resizeApply">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- SOCIAL PRESET MODAL -->
+<div id="presetModal" class="modal-backdrop hidden">
+  <div class="modal modal-wide">
+    <h3 class="modal-title">Canvas Size Presets</h3>
+    <div class="modal-body">
+      <div class="preset-grid" id="presetGrid"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="presetCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- TEXT MODAL -->
+<div id="textModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 class="modal-title" id="textModalTitle">Add Text</h3>
+    <div class="modal-body">
+      <textarea id="textInput" class="modal-textarea" placeholder="Enter text…" rows="3"></textarea>
+      <div class="resize-row">
+        <label>Font size</label>
+        <input type="number" id="textSize" class="modal-input" value="48" min="8" max="300"/>
+      </div>
+      <div class="resize-row">
+        <label>Color</label>
+        <input type="color" id="textColor" value="#ffffff" class="color-input"/>
+      </div>
+      <div class="resize-row">
+        <label>Font</label>
+        <select id="textFont" class="modal-select">
+          <option value="Inter, sans-serif">Inter</option>
+          <option value="'Space Grotesk', sans-serif">Space Grotesk</option>
+          <option value="Georgia, serif">Georgia</option>
+          <option value="'Courier New', monospace">Courier New</option>
+          <option value="Impact, sans-serif">Impact</option>
+          <option value="Arial, sans-serif">Arial</option>
+        </select>
+      </div>
+      <div class="text-style-row">
+        <button type="button" class="style-toggle" id="textBold" title="Bold"><b>B</b></button>
+        <button type="button" class="style-toggle" id="textItalic" title="Italic"><i>I</i></button>
+        <button type="button" class="style-toggle" id="textUnderline" title="Underline"><u>U</u></button>
+        <div class="topbar-sep"></div>
+        <button type="button" class="style-toggle" data-align="left" title="Align left">⟸</button>
+        <button type="button" class="style-toggle active" data-align="center" title="Align center">≡</button>
+        <button type="button" class="style-toggle" data-align="right" title="Align right">⟹</button>
+      </div>
+      <div class="resize-row">
+        <label class="checkbox-row" style="width:auto"><input type="checkbox" id="textShadowOn"/><span>Shadow</span></label>
+        <label class="checkbox-row" style="width:auto"><input type="checkbox" id="textOutlineOn"/><span>Outline</span></label>
+        <input type="color" id="textOutlineColor" value="#000000" class="color-input sm" title="Outline color"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="textCancel">Cancel</button>
+      <button class="btn btn-primary" id="textPlace">Place Text</button>
+    </div>
+  </div>
+</div>
+
+<!-- WATERMARK MODAL -->
+<div id="watermarkModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 class="modal-title">Add Watermark</h3>
+    <div class="modal-body">
+      <input type="text" id="wmText" class="modal-input" placeholder="© Your Name 2026"/>
+      <div class="resize-row">
+        <label>Position</label>
+        <select id="wmPos" class="modal-select">
+          <option value="br">Bottom Right</option>
+          <option value="bl">Bottom Left</option>
+          <option value="tr">Top Right</option>
+          <option value="tl">Top Left</option>
+          <option value="center">Center</option>
+        </select>
+      </div>
+      <div class="resize-row">
+        <label>Opacity</label>
+        <input type="range" id="wmOpacity" min="10" max="100" value="60" class="modal-slider"/>
+      </div>
+      <div class="resize-row">
+        <label>Color</label>
+        <input type="color" id="wmColor" value="#ffffff" class="color-input"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="wmCancel">Cancel</button>
+      <button class="btn btn-primary" id="wmApply">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXIF MODAL -->
+<div id="exifModal" class="modal-backdrop hidden">
+  <div class="modal modal-wide">
+    <h3 class="modal-title">EXIF Metadata</h3>
+    <div class="modal-body" id="exifBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="exifClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- STICKER / EMOJI MODAL -->
+<div id="stickerModal" class="modal-backdrop hidden">
+  <div class="modal modal-wide">
+    <h3 class="modal-title">Stickers &amp; Emoji</h3>
+    <div class="modal-body">
+      <div class="sticker-tabs" id="stickerTabs">
+        <button class="sticker-tab active" data-cat="smileys">Smileys</button>
+        <button class="sticker-tab" data-cat="nature">Nature</button>
+        <button class="sticker-tab" data-cat="objects">Objects</button>
+        <button class="sticker-tab" data-cat="symbols">Symbols</button>
+        <button class="sticker-tab" data-cat="icons">Icons</button>
+      </div>
+      <div class="sticker-grid" id="stickerGrid"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="stickerClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR CODE MODAL -->
+<div id="qrModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 class="modal-title">QR Code Generator</h3>
+    <div class="modal-body">
+      <input type="text" id="qrText" class="modal-input" placeholder="https://example.com or any text"/>
+      <div class="resize-row">
+        <label>Size</label>
+        <input type="range" id="qrSize" min="80" max="400" value="200" class="modal-slider"/>
+        <span class="val" id="qrSizeVal">200</span>
+      </div>
+      <div id="qrPreviewWrap" class="qr-preview-wrap"><canvas id="qrPreview" width="200" height="200"></canvas></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="qrCancel">Cancel</button>
+      <button class="btn btn-primary" id="qrPlace">Place on Canvas</button>
+    </div>
+  </div>
+</div>
+
+<!-- SIGNATURE MODAL -->
+<div id="signatureModal" class="modal-backdrop hidden">
+  <div class="modal modal-wide">
+    <h3 class="modal-title">Draw Signature</h3>
+    <div class="modal-body">
+      <canvas id="signaturePad" width="460" height="180" class="signature-pad"></canvas>
+      <div class="resize-row">
+        <label>Pen color</label>
+        <input type="color" id="sigColor" value="#000000" class="color-input"/>
+        <label>Width</label>
+        <input type="range" id="sigWidth" min="1" max="10" value="3" class="modal-slider"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="sigClear">Clear</button>
+      <button class="btn btn-ghost" id="sigCancel">Cancel</button>
+      <button class="btn btn-primary" id="sigPlace">Place Signature</button>
+    </div>
+  </div>
+</div>
+
+<!-- DATE STAMP MODAL -->
+<div id="dateModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3 class="modal-title">Date &amp; Time Stamp</h3>
+    <div class="modal-body">
+      <div class="resize-row">
+        <label>Format</label>
+        <select id="dateFormat" class="modal-select">
+          <option value="full">29 Jun 2026, 14:30</option>
+          <option value="date">29/06/2026</option>
+          <option value="iso">2026-06-29</option>
+          <option value="time">14:30:00</option>
+        </select>
+      </div>
+      <div class="resize-row">
+        <label>Position</label>
+        <select id="datePos" class="modal-select">
+          <option value="br">Bottom Right</option>
+          <option value="bl">Bottom Left</option>
+          <option value="tr">Top Right</option>
+          <option value="tl">Top Left</option>
+        </select>
+      </div>
+      <div class="resize-row">
+        <label>Color</label>
+        <input type="color" id="dateColor" value="#ffffff" class="color-input"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="dateCancel">Cancel</button>
+      <button class="btn btn-primary" id="datePlace">Place Stamp</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECENT FILES MODAL -->
+<div id="recentModal" class="modal-backdrop hidden">
+  <div class="modal modal-wide">
+    <h3 class="modal-title">Recent Files</h3>
+    <div class="modal-body">
+      <div class="recent-list" id="recentList"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="recentClear">Clear All</button>
+      <button class="btn btn-primary" id="recentClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="6" fill="var(--accent)"/><path d="M7 21L12 13l4 5 3-3 5 6H7Z" fill="white" opacity=".9"/><circle cx="10" cy="10" r="2.5" fill="white"/></svg>
+      <span class="brand-name">PixelCraft</span>
+    </div>
+
+    <div class="topbar-center">
+      <button class="tool-btn" id="undoBtn" title="Undo (Ctrl+Z)" disabled>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+      </button>
+      <button class="tool-btn" id="redoBtn" title="Redo (Ctrl+Y)" disabled>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+      </button>
+      <div class="topbar-sep"></div>
+      <button class="tool-btn" id="zoomOutBtn" title="Zoom Out (-)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+      <span class="zoom-label" id="zoomLabel">100%</span>
+      <button class="tool-btn" id="zoomInBtn" title="Zoom In (+)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+      <button class="tool-btn" id="fitBtn" title="Fit to Screen">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      </button>
+      <div class="topbar-sep"></div>
+      <button class="tool-btn" id="gridBtn" title="Toggle Grid">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+      </button>
+      <button class="tool-btn" id="rulerBtn" title="Toggle Rulers">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17 17 3l4 4L7 21l-4-4Z"/><path d="M13 7l2 2M9 11l2 2M6 14l2 2"/></svg>
+      </button>
+      <div class="topbar-sep"></div>
+      <button class="tool-btn" id="fullscreenBtn" title="Fullscreen (F11)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      </button>
+      <button class="tool-btn" id="copyClipBtn" title="Copy to Clipboard" disabled>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </button>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="theme-switcher" id="themeSwitcher">
+        <button class="btn btn-ghost" id="themeBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          Theme
+        </button>
+        <div class="theme-menu" id="themeMenu" hidden>
+          <div class="theme-menu-label">Theme</div>
+          <button class="theme-item active" data-t="dark"><span class="tswatch" style="background:#6C63FF"></span>Dark</button>
+          <button class="theme-item" data-t="light"><span class="tswatch" style="background:#6C63FF"></span>Light</button>
+          <button class="theme-item" data-t="midnight"><span class="tswatch" style="background:#00d2ff"></span>Midnight</button>
+          <button class="theme-item" data-t="rose"><span class="tswatch" style="background:#ff6b9d"></span>Rose</button>
+        </div>
+      </div>
+      <div class="theme-switcher" id="recentSwitcher">
+        <button class="btn btn-ghost" id="recentBtn" title="Recent Files">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </button>
+      </div>
+      <button id="openProjectBtn" class="btn btn-ghost" title="Open a saved .pcraft project">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Project
+      </button>
+      <input type="file" id="projectInput" accept=".pcraft,.json" hidden/>
+      <button id="uploadBtn" class="btn btn-ghost">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Open
+      </button>
+      <input type="file" id="fileInput" accept="image/*" hidden/>
+      <button id="saveBtn" class="btn btn-primary" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        Save PNG
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+
+    <!-- LEFT PANEL -->
+    <aside class="panel panel-left" id="leftPanel">
+
+      <div class="panel-section">
+        <h3 class="panel-title">Draw &amp; Shapes</h3>
+        <div class="tools-grid">
+          <button class="icon-btn tool-action draw-tool active" id="selectToolBtn" data-tool="select" title="Select / Move">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+            <span>Select</span>
+          </button>
+          <button class="icon-btn tool-action draw-tool" id="brushToolBtn" data-tool="brush" disabled title="Brush">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.07"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>
+            <span>Brush</span>
+          </button>
+          <button class="icon-btn tool-action draw-tool" id="eraserToolBtn" data-tool="eraser" disabled title="Eraser">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20H7L3.6 16.6a2 2 0 0 1 0-2.8L13.8 3.6a2 2 0 0 1 2.8 0l5.7 5.7a2 2 0 0 1 0 2.8L13.5 21"/></svg>
+            <span>Eraser</span>
+          </button>
+          <button class="icon-btn tool-action draw-tool" id="eyedropperToolBtn" data-tool="eyedropper" disabled title="Eyedropper">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19.4 4.6a2.1 2.1 0 0 1 0 3l-1.8 1.8-3-3 1.8-1.8a2.1 2.1 0 0 1 3 0Z"/><path d="M14.6 9.4 4 20H3v-3.6L13.6 6"/></svg>
+            <span>Eyedrop</span>
+          </button>
+          <button class="icon-btn tool-action draw-tool" id="shapeRectBtn" data-tool="rect" disabled title="Rectangle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
+            <span>Rect</span>
+          </button>
+          <button class="icon-btn tool-action draw-tool" id="shapeCircleBtn" data-tool="circle" disabled title="Circle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
+            <span>Circle</span>
+          </button>
+          <button class="icon-btn tool-action draw-tool" id="shapeLineBtn" data-tool="line" disabled title="Line">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="20" x2="20" y2="4"/></svg>
+            <span>Line</span>
+          </button>
+          <button class="icon-btn tool-action draw-tool" id="shapeArrowBtn" data-tool="arrow" disabled title="Arrow">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="20" x2="20" y2="4"/><polyline points="9 4 20 4 20 15"/></svg>
+            <span>Arrow</span>
+          </button>
+        </div>
+        <div class="slider-group mt6">
+          <label><span>Tool size</span><div class="val-row"><span class="val" id="toolSizeVal">10</span></div></label>
+          <input type="range" id="toolSize" min="1" max="80" value="10" class="slider"/>
+        </div>
+        <div class="resize-row">
+          <label>Color</label>
+          <input type="color" id="toolColor" value="#6C63FF" class="color-input"/>
+          <label class="checkbox-row" style="width:auto"><input type="checkbox" id="shapeFillOn"/><span>Fill</span></label>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-title-row">
+          <h3 class="panel-title">Filters</h3>
+        </div>
+        <div class="filter-grid">
+          <button class="filter-btn active" data-filter="none"><div class="fp fp-none"></div><span>Original</span></button>
+          <button class="filter-btn" data-filter="grayscale"><div class="fp fp-gs"></div><span>Grayscale</span></button>
+          <button class="filter-btn" data-filter="sepia"><div class="fp fp-sepia"></div><span>Sepia</span></button>
+          <button class="filter-btn" data-filter="invert"><div class="fp fp-inv"></div><span>Invert</span></button>
+          <button class="filter-btn" data-filter="saturate"><div class="fp fp-viv"></div><span>Vivid</span></button>
+          <button class="filter-btn" data-filter="cool"><div class="fp fp-cool"></div><span>Cool</span></button>
+          <button class="filter-btn" data-filter="warm"><div class="fp fp-warm"></div><span>Warm</span></button>
+          <button class="filter-btn" data-filter="blur"><div class="fp fp-blur"></div><span>Blur</span></button>
+          <button class="filter-btn" data-filter="vintage"><div class="fp fp-vintage"></div><span>Vintage</span></button>
+          <button class="filter-btn" data-filter="dramatic"><div class="fp fp-dramatic"></div><span>Dramatic</span></button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Transform</h3>
+        <div class="transform-btns">
+          <button class="icon-btn" id="rotateLeft"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.87"/></svg><span>Left</span></button>
+          <button class="icon-btn" id="rotateRight"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-.49-4.87"/></svg><span>Right</span></button>
+          <button class="icon-btn" id="flipH"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><line x1="12" y1="20" x2="12" y2="4"/></svg><span>Flip H</span></button>
+          <button class="icon-btn" id="flipV"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3"/><path d="M21 16v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3"/><line x1="4" y1="12" x2="20" y2="12"/></svg><span>Flip V</span></button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Tools</h3>
+        <div class="tools-grid">
+          <button class="icon-btn tool-action" id="cropBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 2 6 18 22 18"/><polyline points="2 6 18 6 18 22"/></svg>
+            <span>Crop</span>
+          </button>
+          <button class="icon-btn tool-action" id="resizeBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            <span>Resize</span>
+          </button>
+          <button class="icon-btn tool-action" id="presetBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            <span>Presets</span>
+          </button>
+          <button class="icon-btn tool-action" id="baBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="12" y1="3" x2="12" y2="17"/></svg>
+            <span>Compare</span>
+          </button>
+          <button class="icon-btn tool-action" id="addTextBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            <span>Text</span>
+          </button>
+          <button class="icon-btn tool-action" id="watermarkBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Watermark</span>
+          </button>
+          <button class="icon-btn tool-action" id="stickerBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9" y2="9.01"/><line x1="15" y1="9" x2="15" y2="9.01"/></svg>
+            <span>Stickers</span>
+          </button>
+          <button class="icon-btn tool-action" id="qrBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><line x1="14" y1="14" x2="14" y2="21"/><line x1="21" y1="14" x2="21" y2="14.01"/><line x1="17.5" y1="17.5" x2="17.5" y2="17.51"/><line x1="21" y1="21" x2="21" y2="21.01"/></svg>
+            <span>QR Code</span>
+          </button>
+          <button class="icon-btn tool-action" id="signatureBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17s2-1 4-1 3 2 5 2 3-2 5-2 4 1 4 1"/><path d="M5 13c2-6 4-9 6-9s2 4 2 7 1 4 2 4 2-2 4-5"/></svg>
+            <span>Signature</span>
+          </button>
+          <button class="icon-btn tool-action" id="dateStampBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Date Stamp</span>
+          </button>
+          <button class="icon-btn tool-action" id="exifBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>EXIF</span>
+          </button>
+          <button class="icon-btn tool-action" id="frameBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1" opacity=".4"/></svg>
+            <span>Border</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Image Adjustments</h3>
+        <div class="tools-grid">
+          <button class="icon-btn" id="autoEnhanceBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+            <span>Auto Enhance</span>
+          </button>
+          <button class="icon-btn" id="autoBrightBtn" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
+            <span>Auto Bright</span>
+          </button>
+        </div>
+        <div class="slider-group mt6">
+          <label><span>Noise Reduction</span><div class="val-row"><span class="val" id="denoiseVal">0</span><button class="reset-slider" data-slider="denoise" title="Reset">↺</button></div></label>
+          <input type="range" id="denoise" min="0" max="10" value="0" class="slider"/>
+        </div>
+        <div class="slider-group">
+          <label><span>Vignette</span><div class="val-row"><span class="val" id="vignetteVal">0</span><button class="reset-slider" data-slider="vignette" title="Reset">↺</button></div></label>
+          <input type="range" id="vignette" min="0" max="100" value="0" class="slider"/>
+        </div>
+        <div class="slider-group">
+          <label><span>Pixelate</span><div class="val-row"><span class="val" id="pixelateVal">0</span><button class="reset-slider" data-slider="pixelate" title="Reset">↺</button></div></label>
+          <input type="range" id="pixelate" min="0" max="50" value="0" class="slider"/>
+        </div>
+        <div class="slider-group">
+          <label><span>Rounded Corners</span><div class="val-row"><span class="val" id="roundedVal">0</span><button class="reset-slider" data-slider="rounded" title="Reset">↺</button></div></label>
+          <input type="range" id="rounded" min="0" max="100" value="0" class="slider"/>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Gradient Overlay</h3>
+        <div class="gradient-row">
+          <select id="gradientType" class="modal-select sm">
+            <option value="none">None</option>
+            <option value="linear-tb">Top → Bottom</option>
+            <option value="linear-bt">Bottom → Top</option>
+            <option value="linear-lr">Left → Right</option>
+            <option value="radial">Radial</option>
+          </select>
+          <input type="color" id="gradColor1" value="#000000" class="color-input sm" title="Color 1"/>
+          <input type="color" id="gradColor2" value="#6C63FF" class="color-input sm" title="Color 2"/>
+        </div>
+        <div class="resize-row mt6">
+          <label>Opacity</label>
+          <input type="range" id="gradOpacity" min="0" max="100" value="40" class="modal-slider"/>
+        </div>
+        <button class="btn btn-ghost full-w mt6" id="applyGradBtn" disabled>Apply Gradient</button>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">History</h3>
+        <div class="history-btns">
+          <button class="icon-btn full-width" id="resetBtn" disabled>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.87"/></svg>
+            <span>Reset All</span>
+          </button>
+        </div>
+        <div class="autosave-row" id="autosaveRow">
+          <span class="autosave-dot" id="autosaveDot"></span>
+          <span id="autosaveLabel">Autosave idle</span>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- CANVAS AREA -->
+    <main class="canvas-area" id="canvasArea">
+      <div class="ruler-corner hidden" id="rulerCorner"></div>
+      <canvas class="ruler-h hidden" id="rulerH"></canvas>
+      <canvas class="ruler-v hidden" id="rulerV"></canvas>
+      <div class="canvas-scroll" id="canvasScroll">
+        <div class="canvas-wrapper" id="canvasWrapper">
+          <div class="drop-zone" id="dropZone">
+            <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".3"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <p>Drop an image here<br/>or click <strong>Open</strong> above</p>
+            <p class="hint">Supports PNG, JPEG, WebP, GIF, BMP • Paste (Ctrl+V)</p>
+          </div>
+          <canvas id="canvas" hidden></canvas>
+          <div class="grid-overlay hidden" id="gridOverlay"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL -->
+    <aside class="panel panel-right" id="rightPanel">
+
+      <div class="panel-section">
+        <div class="panel-title-row">
+          <h3 class="panel-title">Layers</h3>
+          <button class="tool-btn" id="addLayerBtn" title="New blank layer" disabled style="width:22px;height:22px">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+        <div class="layers-list" id="layersList">
+          <p class="layers-empty" id="layersEmpty">Open an image to start</p>
+        </div>
+        <div class="layer-detail hidden" id="layerDetail">
+          <div class="resize-row">
+            <label>Opacity</label>
+            <input type="range" id="layerOpacity" min="0" max="100" value="100" class="modal-slider"/>
+            <span class="val" id="layerOpacityVal">100</span>
+          </div>
+          <div class="resize-row">
+            <label>Blend</label>
+            <select id="layerBlend" class="modal-select sm">
+              <option value="normal">Normal</option>
+              <option value="multiply">Multiply</option>
+              <option value="screen">Screen</option>
+              <option value="overlay">Overlay</option>
+              <option value="darken">Darken</option>
+              <option value="lighten">Lighten</option>
+              <option value="difference">Difference</option>
+              <option value="color-dodge">Color Dodge</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Adjustments</h3>
+        <div class="slider-group">
+          <label><span>Brightness</span><div class="val-row"><span class="val" id="brightnessVal">100</span><button class="reset-slider" data-slider="brightness" title="Reset">↺</button></div></label>
+          <input type="range" id="brightness" min="0" max="200" value="100" class="slider"/>
+        </div>
+        <div class="slider-group">
+          <label><span>Contrast</span><div class="val-row"><span class="val" id="contrastVal">100</span><button class="reset-slider" data-slider="contrast" title="Reset">↺</button></div></label>
+          <input type="range" id="contrast" min="0" max="200" value="100" class="slider"/>
+        </div>
+        <div class="slider-group">
+          <label><span>Saturation</span><div class="val-row"><span class="val" id="saturationVal">100</span><button class="reset-slider" data-slider="saturation" title="Reset">↺</button></div></label>
+          <input type="range" id="saturation" min="0" max="200" value="100" class="slider"/>
+        </div>
+        <div class="slider-group">
+          <label><span>Hue</span><div class="val-row"><span class="val" id="hueVal">0</span><button class="reset-slider" data-slider="hue" title="Reset">↺</button></div></label>
+          <input type="range" id="hue" min="0" max="360" value="0" class="slider hue-slider"/>
+        </div>
+        <div class="slider-group">
+          <label><span>Blur</span><div class="val-row"><span class="val" id="blurVal">0</span><button class="reset-slider" data-slider="blur" title="Reset">↺</button></div></label>
+          <input type="range" id="blur" min="0" max="20" value="0" class="slider"/>
+        </div>
+        <div class="slider-group">
+          <label><span>Opacity</span><div class="val-row"><span class="val" id="opacityVal">100</span><button class="reset-slider" data-slider="opacity" title="Reset">↺</button></div></label>
+          <input type="range" id="opacity" min="0" max="100" value="100" class="slider"/>
+        </div>
+        <div class="slider-group">
+          <label><span>Sharpen</span><div class="val-row"><span class="val" id="sharpenVal">0</span><button class="reset-slider" data-slider="sharpen" title="Reset">↺</button></div></label>
+          <input type="range" id="sharpen" min="0" max="10" value="0" class="slider"/>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Histogram</h3>
+        <canvas id="histogramCanvas" width="180" height="70" class="histogram"></canvas>
+        <div class="hist-labels"><span style="color:#ff5555">R</span><span style="color:#55ff55">G</span><span style="color:#5599ff">B</span><span style="color:#aaa">L</span></div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Image Info</h3>
+        <div class="info-grid">
+          <div class="info-item"><span class="info-label">Width</span><span class="info-value" id="imgW">—</span></div>
+          <div class="info-item"><span class="info-label">Height</span><span class="info-value" id="imgH">—</span></div>
+          <div class="info-item"><span class="info-label">Format</span><span class="info-value" id="imgFormat">—</span></div>
+          <div class="info-item"><span class="info-label">Size</span><span class="info-value" id="imgSize">—</span></div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Color Palette</h3>
+        <div class="palette-row" id="paletteRow"><span class="palette-hint">Open an image to extract its palette</span></div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Save Project</h3>
+        <div class="export-btns">
+          <button class="export-btn" id="saveProjectBtn" disabled>Save .pcraft</button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="panel-title">Export Image</h3>
+        <div class="export-btns">
+          <button class="export-btn" data-format="png" disabled>PNG</button>
+          <button class="export-btn" data-format="jpeg" disabled>JPEG</button>
+          <button class="export-btn" data-format="webp" disabled>WebP</button>
+        </div>
+        <div class="resize-row mt6">
+          <label>Quality</label>
+          <input type="range" id="exportQuality" min="10" max="100" value="92" class="modal-slider"/>
+          <span class="val" id="qualityVal">92</span>
+        </div>
+        <div class="resize-row">
+          <label>Compress</label>
+          <input type="range" id="compressTarget" min="0" max="100" value="0" class="modal-slider"/>
+          <span class="val" id="compressVal">Off</span>
+        </div>
+      </div>
+
+    </aside>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="theme.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
